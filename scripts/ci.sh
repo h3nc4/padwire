@@ -8,6 +8,17 @@ win=x86_64-pc-windows-gnu
 mingw_version="13.2.0-6ubuntu1+26.1"
 binutils_version="2.41.90.20240122-1ubuntu1+11.4"
 cargo_deny_version="0.22.2"
+# Panic messages carry the registry path, which differs between the hosted runner and ci-local.sh's container.
+cargo_home="${CARGO_HOME:-${HOME}/.cargo}"
+arm_remap="target.${arm}.rustflags=[\"--remap-path-prefix=${cargo_home}=/cargo\"]"
+win_remap="target.${win}.rustflags=[\"--remap-path-prefix=${cargo_home}=/cargo\"]"
+
+no_cargo_home() {
+	if grep -aqF "${cargo_home}" "$1"; then
+		echo "scripts/ci.sh: $1 holds the builder's cargo home ${cargo_home}" >&2
+		exit 1
+	fi
+}
 
 usage() {
 	echo "usage: scripts/ci.sh deps|host|webos|windows|deny|release" >&2
@@ -35,7 +46,8 @@ host() {
 
 webos() {
 	rm -f "target/${arm}/release/padwire-sender"
-	cargo build --locked --release -p padwire-sender --target "${arm}"
+	cargo build --locked --release --config "${arm_remap}" -p padwire-sender --target "${arm}"
+	no_cargo_home "target/${arm}/release/padwire-sender"
 	scripts/package-ipk.sh "target/${arm}/release/padwire-sender" build
 	# A deployment can pin the .ipk by sha256, so a second packaging of the binary has to give the same bytes.
 	rm -rf target/repro-ipk
@@ -47,12 +59,13 @@ webos() {
 windows() {
 	# A cached target directory would otherwise check an exe this build no longer produces.
 	rm -f "target/${win}/release/padwire-receiver.exe" "target/${win}/release/padwire-xprobe.exe"
-	cargo build --locked --release -p padwire-receiver -p padwire-xprobe --target "${win}"
+	cargo build --locked --release --config "${win_remap}" -p padwire-receiver -p padwire-xprobe --target "${win}"
+	no_cargo_home "target/${win}/release/padwire-receiver.exe"
 	scripts/check-dll-imports.sh "target/${win}/release/padwire-receiver.exe" \
 		"target/${win}/release/padwire-xprobe.exe"
 	# A deployment can pin the receiver by sha256, so a clean second build has to give the same bytes.
 	rm -rf target/repro
-	cargo build --locked --release -p padwire-receiver --target "${win}" --target-dir target/repro
+	cargo build --locked --release --config "${win_remap}" -p padwire-receiver --target "${win}" --target-dir target/repro
 	cmp "target/${win}/release/padwire-receiver.exe" "target/repro/${win}/release/padwire-receiver.exe"
 	rm -rf target/repro
 }
