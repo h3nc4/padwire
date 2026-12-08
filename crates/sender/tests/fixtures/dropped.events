@@ -1,0 +1,8 @@
+# cross held, then the evdev buffer overflows and the kernel drops what follows until the next report
+pad EV_KEY BTN_SOUTH 1
+pad EV_SYN SYN_REPORT 0
+pad EV_ABS ABS_X 10
+pad EV_SYN SYN_DROPPED 0
+pad EV_KEY BTN_SOUTH 0
+pad EV_KEY BTN_EAST 1
+pad EV_SYN SYN_REPORT 0

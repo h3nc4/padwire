@@ -1,0 +1,12 @@
+{
+  "id": "com.h3nc4.padwire.service",
+  "description": "padwire sender, started by a luna call so the screen stays on HDMI",
+  "engine": "native",
+  "executable": "padwire-service",
+  "services": [
+    {
+      "name": "com.h3nc4.padwire.service",
+      "description": "padwire sender"
+    }
+  ]
+}

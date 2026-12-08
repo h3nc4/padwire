@@ -1,0 +1,10 @@
+[package]
+name = "padwire-fakepad"
+description = "A uinput DS4 that plays scripted states and records the rumble it gets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"

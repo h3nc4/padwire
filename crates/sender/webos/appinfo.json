@@ -1,0 +1,10 @@
+{
+  "id": "com.h3nc4.padwire",
+  "version": "0.1.0",
+  "vendor": "h3nc4",
+  "type": "native",
+  "main": "padwire-sender",
+  "title": "padwire",
+  "icon": "icon.png",
+  "requiredACG": []
+}

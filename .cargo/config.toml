@@ -1,0 +1,10 @@
+[target.armv7-unknown-linux-musleabi]
+linker = "rust-lld"
+
+# The symbol table names raw-dylib import libraries after rustc's random temp dirs, and ld stamps the build time, so both go for a reproducible exe.
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-gcc-posix"
+rustflags = ["-C", "strip=symbols", "-C", "link-arg=-Wl,--no-insert-timestamp"]
+
+[env]
+CXX_x86_64_pc_windows_gnu = "x86_64-w64-mingw32-g++-posix"

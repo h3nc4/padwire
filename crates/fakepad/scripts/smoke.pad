@@ -1,0 +1,8 @@
+# wait-ms id fields, each step starting from the one before
+0 neutral
+100 cross buttons=cross
+100 cross-left-stick lx=0 ly=255
+100 triggers release=cross l2=255 r2=128
+100 hat hat=down-right
+100 motion gyro=100,-200,300 accel=0,8192,0
+100 rest neutral

@@ -1,0 +1,12 @@
+[package]
+name = "padwire-e2e"
+description = "Runs fakepad, the sender and the null receiver together, directly and through the netem rig"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+padwire-fakepad = { path = "../../crates/fakepad" }

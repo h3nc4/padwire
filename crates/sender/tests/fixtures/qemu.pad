@@ -1,0 +1,14 @@
+# Each step changes the pad node or the motion node alone, so every state the sender sends matches one step.
+0 neutral
+150 cross buttons=cross
+150 face-shoulders buttons=circle+triangle+l1+r3
+150 sticks lx=0 ly=255 rx=37 ry=201
+150 triggers l2=255 r2=128
+150 hat-down-right hat=down-right
+150 hat-left hat=left
+150 motion gyro=6400,-12800,19200 accel=0,8192,-4096
+150 motion-2 gyro=-1,7,-3 accel=-8192,0,8192
+150 share-options buttons=share+options
+150 ps buttons=ps
+150 motion-rest gyro=0,0,0 accel=0,0,0
+150 rest neutral

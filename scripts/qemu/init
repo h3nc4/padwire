@@ -1,0 +1,14 @@
+#!/bin/busybox sh
+# shellcheck shell=sh
+# The guest's init. It runs the qemu test once and powers off, which ends qemu.
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+insmod /lib/evdev.ko
+insmod /lib/uinput.ko
+ip link set lo up
+status=0
+PADWIRE_SENDER=/padwire-sender RUST_BACKTRACE=1 /padwire-qemu-test --ignored --nocapture || status=$?
+echo "padwire-qemu status=${status}"
+poweroff -f

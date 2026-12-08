@@ -1,0 +1,199 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices",
+    "github>h3nc4/deps-branch-action"
+  ],
+  "reviewers": [
+    "h3nc4"
+  ],
+  "assignAutomerge": true,
+  "prConcurrentLimit": 0,
+  "prHourlyLimit": 0,
+  "gitIgnoredAuthors": [
+    "41898282+github-actions[bot]@users.noreply.github.com"
+  ],
+  "packageRules": [
+    {
+      "description": "The toolchain file and the rust image the scripts build in move together",
+      "groupName": "rust",
+      "matchPackageNames": [
+        "rust"
+      ]
+    },
+    {
+      "description": "The node in the CI image, the CI runner and the screen install move together",
+      "groupName": "node",
+      "matchPackageNames": [
+        "node"
+      ]
+    },
+    {
+      "description": "The CI image and the hosted runners stay on the same Ubuntu release, whose suite the mingw pins name",
+      "groupName": "ubuntu",
+      "matchPackageNames": [
+        "ubuntu"
+      ]
+    },
+    {
+      "description": "Ubuntu keeps the release build of a package in noble and every later one in noble-updates",
+      "groupName": "mingw",
+      "matchDatasources": [
+        "deb"
+      ],
+      "matchPackageNames": [
+        "gcc-mingw-w64-x86-64-posix",
+        "binutils-mingw-w64-x86-64"
+      ],
+      "registryUrls": [
+        "https://archive.ubuntu.com/ubuntu?suite=noble&components=universe&binaryArch=amd64",
+        "https://archive.ubuntu.com/ubuntu?suite=noble-updates&components=universe&binaryArch=amd64"
+      ]
+    },
+    {
+      "description": "The qemu image's packages move together",
+      "groupName": "qemu image",
+      "matchPackageNames": [
+        "qemu-system-arm",
+        "linux-image-armmp",
+        "busybox-static"
+      ]
+    },
+    {
+      "description": "Auto-merge all minor, patch, pin, and digest updates",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "addLabels": [
+        "automerge"
+      ],
+      "automerge": true,
+      "platformAutomerge": true
+    }
+  ],
+  "customDatasources": {
+    "debian-trixie-amd64": {
+      "description": "Debian's madison lists the versions in trixie, trixie-security and trixie-updates, while Renovate's deb datasource reads only Packages.gz, which the last two lack",
+      "defaultRegistryUrlTemplate": "https://qa.debian.org/madison.php?package={{packageName}}&a=amd64&s=trixie,trixie-security,trixie-updates&text=on",
+      "format": "plain",
+      "transformTemplates": [
+        "{\"releases\": [releases[$contains(version, \"|\")].{\"version\": $trim($split(version, \"|\")[1])}]}"
+      ]
+    },
+    "debian-trixie-armhf": {
+      "description": "Debian's madison lists the versions in trixie, trixie-security and trixie-updates, while Renovate's deb datasource reads only Packages.gz, which the last two lack",
+      "defaultRegistryUrlTemplate": "https://qa.debian.org/madison.php?package={{packageName}}&a=armhf&s=trixie,trixie-security,trixie-updates&text=on",
+      "format": "plain",
+      "transformTemplates": [
+        "{\"releases\": [releases[$contains(version, \"|\")].{\"version\": $trim($split(version, \"|\")[1])}]}"
+      ]
+    }
+  },
+  "customManagers": [
+    {
+      "description": "Update the container images the scripts pin by tag and digest",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts/[^/]+\\.sh$/"
+      ],
+      "matchStrings": [
+        "\"(?<depName>[a-z0-9][a-z0-9./-]*):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "Update the webOS CLI the scripts run through npx",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts/[^/]+\\.sh$/"
+      ],
+      "matchStrings": [
+        "cli_version=\"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "npm",
+      "depNameTemplate": "@webos-tools/cli"
+    },
+    {
+      "description": "Update the cargo tools the scripts and workflows install",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts/[^/]+\\.sh$/",
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "(?<depName>cargo_[a-z_]+)_version=\"(?<currentValue>[^\"]+)\"",
+        "(?<depName>CARGO_[A-Z_]+)_VERSION: (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "crate",
+      "depNameTemplate": "{{{lowercase (replace '_' '-' depName)}}}"
+    },
+    {
+      "description": "Update the gcc and g++ mingw packages the Windows build installs",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts/ci\\.sh$/"
+      ],
+      "matchStrings": [
+        "mingw_version=\"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "deb",
+      "versioningTemplate": "deb",
+      "depNameTemplate": "gcc-mingw-w64-x86-64-posix"
+    },
+    {
+      "description": "Update the mingw binutils the Windows build installs",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts/ci\\.sh$/"
+      ],
+      "matchStrings": [
+        "binutils_version=\"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "deb",
+      "versioningTemplate": "deb",
+      "depNameTemplate": "binutils-mingw-w64-x86-64"
+    },
+    {
+      "description": "Update the QEMU the qemu image runs",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts/qemu/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG QEMU=(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "custom.debian-trixie-amd64",
+      "versioningTemplate": "deb",
+      "depNameTemplate": "qemu-system-arm"
+    },
+    {
+      "description": "Update the armhf kernel the qemu image boots, through the metapackage that depends on its current build",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts/qemu/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG KERNEL=(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "custom.debian-trixie-armhf",
+      "versioningTemplate": "deb",
+      "depNameTemplate": "linux-image-armmp"
+    },
+    {
+      "description": "Update the static busybox the qemu image packs into the guest",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts/qemu/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG BUSYBOX=(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "custom.debian-trixie-armhf",
+      "versioningTemplate": "deb",
+      "depNameTemplate": "busybox-static"
+    }
+  ]
+}

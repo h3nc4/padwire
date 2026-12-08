@@ -1,0 +1,10 @@
+{
+  "id": "com.h3nc4.padwire.boot",
+  "description": "padwire boot hook, which starts the sender service whenever the screen's network comes up",
+  "services": [
+    {
+      "name": "com.h3nc4.padwire.boot",
+      "description": "padwire boot hook"
+    }
+  ]
+}

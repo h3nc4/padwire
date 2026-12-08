@@ -1,0 +1,40 @@
+[package]
+name = "padwire-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+padwire-proto = { path = "../crates/proto" }
+padwire-receiver = { path = "../crates/receiver", features = ["null"] }
+padwire-sender = { path = "../crates/sender" }
+padwire-time = { path = "../crates/time" }
+
+[[bin]]
+name = "decode"
+path = "fuzz_targets/decode.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "handshake"
+path = "fuzz_targets/handshake.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sender"
+path = "fuzz_targets/sender.rs"
+test = false
+doc = false
+bench = false

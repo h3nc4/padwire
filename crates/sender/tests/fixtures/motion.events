@@ -1,0 +1,9 @@
+# motion node at rest and flat, then turning at 100 and -1000 deg/s, in kernel units
+motion EV_ABS ABS_Y 8192
+motion EV_ABS ABS_Z -4096
+motion EV_MSC MSC_TIMESTAMP 1250
+motion EV_SYN SYN_REPORT 0
+motion EV_ABS ABS_RX 102400
+motion EV_ABS ABS_RY -1024000
+motion EV_MSC MSC_TIMESTAMP 2500
+motion EV_SYN SYN_REPORT 0

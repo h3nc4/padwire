@@ -1,0 +1,11 @@
+[package]
+name = "padwire-adversarial"
+description = "padwire adversarial suite, the real sender and receiver under replay, forgery, flood and restart"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+padwire-proto = { path = "../../crates/proto" }

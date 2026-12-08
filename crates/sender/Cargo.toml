@@ -1,0 +1,18 @@
+[package]
+name = "padwire-sender"
+description = "Sends a DualShock 4 from evdev to the padwire receiver and plays its rumble and lightbar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+getrandom = "0.4"
+libc = "0.2"
+padwire-log = { path = "../log" }
+padwire-proto = { path = "../proto" }
+padwire-time = { path = "../time" }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+padwire-fakepad = { path = "../fakepad" }

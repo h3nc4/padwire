@@ -1,0 +1,17 @@
+[graph]
+exclude-dev = true
+
+[licenses]
+# A license added here must be compatible with GPL-3.0-or-later, the workspace's own.
+allow = ["GPL-3.0-or-later", "MIT", "Apache-2.0", "BSD-3-Clause", "LGPL-2.1-or-later"]
+unused-allowed-license = "deny"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

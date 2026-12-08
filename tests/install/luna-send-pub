@@ -1,0 +1,166 @@
+#!/bin/sh
+# Fake luna-send-pub that answers the way the screen's own did, and logs each call to /var/log/luna/calls.
+# com.example.denied is refused, com.example.early ends before its final state, and a file without an ar header fails to extract.
+set -u -o pipefail
+log=/var/log/luna/calls
+palm=/media/developer/apps/usr/palm
+
+# The installed service records the key and address it started with, then runs until the stop file changes.
+# Each start and stop goes to sender-runs with its pid and the sha256 of the package that installed it.
+service() {
+	cat <<'S'
+#!/bin/sh
+dir=/media/developer/apps/var/lib/com.h3nc4.padwire
+build=$(cat "$(dirname "$0")/build")
+before=$(stat -c %y "$dir/stop" 2>/dev/null)
+cat "$dir/psk" "$dir/receiver" >"$dir/sender-seen" 2>&1
+echo 'sender started' >>"$dir/sender-$(id -u).log"
+echo "started $$ $build" >>"$dir/sender-runs"
+while [ "$(stat -c %y "$dir/stop" 2>/dev/null)" = "$before" ]; do sleep 0.25; done
+echo stopped >>"$dir/sender-stops"
+echo "stopped $$ $build" >>"$dir/sender-runs"
+S
+}
+
+# The screen's installer and ls-hubd run as root, so the shell cannot write the app's folder and the service runs as its own uid.
+uid=$(id -u)
+if [ "${1:-}" = --root ] && [ "${uid}" = 0 ]; then
+	app="${palm}/applications/${3:-}"
+	svc="${palm}/services/${3:-}.service"
+	hook="${palm}/services/${3:-}.boot"
+	case "$2" in
+	install)
+		mkdir -p "${app}"
+		chmod 0755 "${app}"
+		cp "$4" "${app}/installed.ipk"
+		if [ "$3" = com.h3nc4.padwire ]; then
+			mkdir -p "${svc}" "${hook}"
+			chmod 0755 "${svc}" "${hook}"
+			service >"${svc}/padwire-service"
+			chmod 755 "${svc}/padwire-service"
+			sum=$(sha256sum "$4")
+			echo "${sum%% *}" >"${svc}/build"
+		fi
+		;;
+	remove) rm -rf "${app}" "${svc}" "${hook}" ;;
+	# A boot opens the boot hook's folder to every uid, and the hook then logs the activity's call there.
+	boot)
+		chmod 0777 "${hook}"
+		echo 'uptime=57.1 start from com.h3nc4.padwire.boot' >>"${hook}/boot-1000.log"
+		;;
+	start) setsid su -s /bin/sh service -c "exec ${palm}/services/com.h3nc4.padwire.service/padwire-service" </dev/null >/dev/null 2>&1 & ;;
+	*) exit 2 ;;
+	esac
+	exit 0
+fi
+as_root() { doas -n /usr/bin/luna-send-pub --root "$@"; }
+interactive=0 count=0 wait=0
+while [ "$#" -gt 2 ]; do
+	case "$1" in
+	-i)
+		interactive=1
+		shift
+		;;
+	-n)
+		count="$2"
+		shift 2
+		;;
+	-w)
+		wait="$2"
+		shift 2
+		;;
+	*) break ;;
+	esac
+done
+uri="$1" payload="$2"
+# The real one sends nothing when its stdin is closed.
+first=$(dd bs=1 count=1 2>/dev/null | wc -c)
+if [ "${first}" = 0 ]; then
+	echo "closed-stdin i=${interactive} n=${count} w=${wait} ${uri} ${payload}" >>"${log}"
+	exit 0
+fi
+echo "i=${interactive} n=${count} w=${wait} ${uri} ${payload}" >>"${log}"
+id=$(printf '%s' "${payload}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+ipk=$(printf '%s' "${payload}" | sed -n 's/.*"ipkUrl":"\([^"]*\)".*/\1/p')
+app="${palm}/applications/${id}"
+hang() {
+	seconds=$((wait / 1000))
+	[ "${seconds}" -gt 0 ] || seconds=30
+	exec sleep "${seconds}"
+}
+st() {
+	printf '{"statusValue":%s,"details":{"packageId":"%s","ipkFile":"%s","simpleStatus":"%s","state":"%s","client":"com.webos.lunasendpub-1"},"id":"%s"}\n' \
+		"$1" "${id}" "${ipk}" "$2" "$3" "${id}"
+	sleep 0.05
+}
+
+case "${uri}" in
+luna://com.webos.appInstallService/dev/install)
+	echo '{"subscribed":true,"returnValue":true}'
+	case "${id}" in
+	com.example.denied)
+		echo '{"returnValue":false,"errorCode":-1,"errorText":"Denied method call \"install\" for category \"/dev\""}'
+		hang
+		;;
+	*) ;;
+	esac
+	st 268 install "ipk verifying"
+	st 269 install "ipk verifying"
+	header=$(head -c 24 "${ipk}" 2>/dev/null | tr '\n' '|')
+	if [ "${header}" != '!<arch>|debian-binary   ' ]; then
+		printf '{"statusValue":24,"details":{"errorCode":-5,"ipkFile":"%s","simpleStatus":"install","state":"install failed","reason":"IPK Extraction Failure"},"id":"%s"}\n' "${ipk}" "${id}"
+		hang
+	fi
+	st 35 install "ipk parsing"
+	if [ "${id}" = com.example.early ]; then
+		exit 0
+	fi
+	st 262 download "ipk parsing"
+	st 32 install "app closing"
+	st 11 install "installing"
+	st 13 install "installing : start"
+	st 17 install "installing : installing"
+	st 27 install "installing : service installing"
+	as_root install "${id}" "${ipk}"
+	echo "${id}" >>/var/log/luna/installs
+	st 30 install "installed"
+	hang
+	;;
+luna://com.webos.appInstallService/dev/remove)
+	if ! [ -d "${app}" ]; then
+		echo '{"returnValue":false,"errorCode":-1,"errorText":"not installed"}'
+		hang
+	fi
+	echo '{"subscribed":true,"returnValue":true}'
+	st 32 remove "app closing"
+	st 41 remove "remove start"
+	st 42 remove "removing"
+	st 18 remove "removing ipk"
+	as_root remove "${id}"
+	st 31 remove "removed"
+	hang
+	;;
+luna://com.h3nc4.padwire.boot/register)
+	if ! [ -d "${palm}/applications/com.h3nc4.padwire" ]; then
+		echo '{"returnValue":false,"errorText":"Service does not exist: com.h3nc4.padwire.boot."}'
+		exit 0
+	fi
+	echo registered >/var/log/luna/activity
+	echo '{"returnValue":true,"existed":false,"activityId":7}'
+	;;
+luna://com.h3nc4.padwire.boot/unregister)
+	rm -f /var/log/luna/activity
+	echo '{"returnValue":true}'
+	;;
+luna://com.h3nc4.padwire.service/start)
+	run="${palm}/services/com.h3nc4.padwire.service/padwire-service"
+	if [ -x "${run}" ] && ! pgrep -f padwire-service >/dev/null; then
+		as_root start
+	fi
+	sleep 1
+	echo '{"returnValue":true}'
+	;;
+*)
+	printf '{"returnValue":true,"fake":"%s"}\n' "${uri}"
+	;;
+esac

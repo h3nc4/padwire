@@ -1,0 +1,112 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Check tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Verify tag is on main
+        run: git merge-base --is-ancestor "${GITHUB_SHA}" origin/main
+      - name: Verify tag matches every version
+        run: |
+          status=0
+          check() {
+            if [ "${GITHUB_REF_NAME}" != "v$2" ]; then
+              echo "::error file=$1::tag ${GITHUB_REF_NAME} does not match version $2 in $1"
+              status=1
+            fi
+          }
+          check Cargo.toml "$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)"
+          check crates/sender/webos/appinfo.json "$(jq -r .version crates/sender/webos/appinfo.json)"
+          check crates/sender/webos/boot/package.json "$(jq -r .version crates/sender/webos/boot/package.json)"
+          exit "${status}"
+
+  webos:
+    name: Build sender for webOS
+    runs-on: ubuntu-24.04
+    needs: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.23.5
+      - run: scripts/ci.sh webos
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webos
+          path: build/*.ipk
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    name: Build receiver for Windows
+    runs-on: ubuntu-24.04
+    needs: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/ci.sh deps
+      - run: scripts/ci.sh windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: target/x86_64-pc-windows-gnu/release/padwire-receiver.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Publish GitHub release
+    runs-on: ubuntu-24.04
+    needs: [webos, windows]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Confirm every input arrived
+        run: |
+          test -s dist/padwire-receiver.exe
+          test "$(find dist -maxdepth 1 -name '*.ipk' | wc -l)" = 1
+          test -s scripts/install-tv.sh
+          test -s scripts/windows/install.ps1
+      - name: Stamp, hash and sign
+        run: |
+          GNUPGHOME="$(mktemp -d "${RUNNER_TEMP}/gnupg.XXXXXX")"
+          export GNUPGHOME
+          trap 'gpgconf --kill gpg-agent; rm -rf "${GNUPGHOME}"' EXIT
+          printf '%s\n' "${GPG_PRIVATE_KEY}" | gpg --batch --import
+          printf '%s' "${GPG_PASSPHRASE}" >"${GNUPGHOME}/passphrase"
+          PADWIRE_SIGN_PASSPHRASE_FILE="${GNUPGHOME}/passphrase" scripts/ci.sh release
+          (cd dist && sha256sum -c SHA256SUMS)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        if: github.event_name == 'push'
+        with:
+          fail_on_unmatched_files: true
+          files: |
+            dist/install.ps1
+            dist/install-tv.sh
+            dist/padwire-receiver.exe
+            dist/*.ipk
+            dist/SHA256SUMS
+            dist/SHA256SUMS.asc
