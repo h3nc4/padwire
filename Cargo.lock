@@ -313,14 +313,14 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "padwire-adversarial"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "padwire-proto",
 ]
 
 [[package]]
 name = "padwire-e2e"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libc",
  "padwire-fakepad",
@@ -328,21 +328,21 @@ dependencies = [
 
 [[package]]
 name = "padwire-fakepad"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "padwire-log"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "padwire-time",
 ]
 
 [[package]]
 name = "padwire-proto"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake2",
  "chacha20poly1305",
@@ -352,7 +352,7 @@ dependencies = [
 
 [[package]]
 name = "padwire-receiver"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cc",
  "getrandom",
@@ -364,7 +364,7 @@ dependencies = [
 
 [[package]]
 name = "padwire-sender"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "getrandom",
  "libc",
@@ -376,11 +376,11 @@ dependencies = [
 
 [[package]]
 name = "padwire-time"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "padwire-xprobe"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "windows-sys",
 ]
