@@ -121,10 +121,18 @@ fn no_grab_is_logged_at_start() {
         .unwrap();
     let mut buf = [0; 128];
     let hello = rx.recv(&mut buf);
+    // The log's writer thread can still hold the start line when the hello arrives, and a kill drops it.
+    let mut logged = String::new();
+    for _ in 0..500 {
+        logged = fs::read_to_string(&log).unwrap_or_default();
+        if logged.contains(" grab=0\n") {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
     let _ = child.kill();
     let _ = child.wait();
     assert!(hello.is_ok(), "a hello from the sender");
-    let logged = fs::read_to_string(&log).unwrap();
     assert!(logged.contains(" grab=0\n"), "{logged}");
 }
 
