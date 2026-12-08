@@ -1,6 +1,6 @@
 {
   "id": "com.h3nc4.padwire",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "vendor": "h3nc4",
   "type": "native",
   "main": "padwire-sender",
