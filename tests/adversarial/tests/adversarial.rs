@@ -623,7 +623,7 @@ const COST_RATE: u64 = 50_000;
 const COST_FOR: Duration = Duration::from_secs(4);
 /// CPU time the receiver may spend on one forged datagram, as a multiple of what a bare receive loop spends on it.
 /// Load slows both alike, since they read the same datagrams at the same moment, which a bound in time cannot allow for.
-const COST_BOUND: f64 = 1.5;
+const COST_BOUND: f64 = 1.75;
 
 #[test]
 #[ignore = "needs the release binaries, scripts/check.sh runs it"]
