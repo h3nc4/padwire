@@ -319,9 +319,8 @@ impl<C: Clock, T: Transport> Downlink<C, T> {
         [Self::due(&st), resend].into_iter().flatten().min()
     }
 
-    fn tick(&self) {
+    fn tick(&self, now: Instant) {
         let mut st = self.lock();
-        let now = self.clock.now();
         if let Some((at, addr, wire, left)) = st.resend
             && now >= at
         {
@@ -409,6 +408,7 @@ pub struct Receiver<B, C, T> {
     probe_again: Option<Instant>,
     drops: Drops,
     drop_report: Option<Instant>,
+    held: Option<Instant>,
     quiet_until: Instant,
     events: Vec<Event>,
 }
@@ -440,6 +440,7 @@ impl<B: Backend, C: Clock, T: Transport> Receiver<B, C, T> {
             probe_again: None,
             drops: Drops::default(),
             drop_report: None,
+            held: None,
             quiet_until: Instant::ZERO,
             events: Vec::with_capacity(16),
         }
@@ -468,7 +469,22 @@ impl<B: Backend, C: Clock, T: Transport> Receiver<B, C, T> {
     }
 
     pub fn now(&self) -> Instant {
-        self.downlink.clock.now()
+        self.held.unwrap_or_else(|| self.downlink.clock.now())
+    }
+
+    /// Reads the clock once and answers every [`Receiver::now`] with that reading until [`Receiver::release`].
+    pub fn hold(&mut self) -> Instant {
+        let now = self.downlink.clock.now();
+        self.held = Some(now);
+        now
+    }
+
+    pub fn release(&mut self) {
+        self.held = None;
+    }
+
+    pub fn has_events(&self) -> bool {
+        !self.events.is_empty()
     }
 
     /// Hands every event since the last call to `f`, oldest first.
@@ -546,7 +562,7 @@ impl<B: Backend, C: Clock, T: Transport> Receiver<B, C, T> {
                 self.events.push(Event::ProbeFailed(e));
             }
         }
-        self.downlink.tick();
+        self.downlink.tick(now);
         if self.drop_report.is_some_and(|t| now >= t) {
             self.events.push(Event::Dropped(self.drops));
             self.drops = Drops::default();
@@ -864,13 +880,15 @@ where
     // An oversized datagram then fails the length check.
     let mut buf = [0u8; MAX_DATAGRAM];
     let mut wait = SocketWait::default();
+    let mut now = receiver.now();
     while !stop.load(Ordering::Relaxed) {
-        let now = receiver.now();
         let next = receiver
             .deadline()
             .map_or(MAX_WAIT, |d| d.saturating_duration_since(now))
             .clamp(Duration::from_millis(1), MAX_WAIT);
-        match wait.recv(socket, &mut buf, next) {
+        let received = wait.recv(socket, &mut buf, next);
+        now = receiver.hold();
+        match received {
             Ok((n, from)) => receiver.on_datagram(from, &buf[..n]),
             // Windows reports an ICMP port unreachable from an earlier send as a reset on the next receive.
             Err(e)
@@ -884,8 +902,11 @@ where
             Err(e) => return Err(e),
         }
         receiver.tick();
-        let at = receiver.now();
-        receiver.drain_events(|e| log(at, e));
+        receiver.release();
+        if receiver.has_events() {
+            now = receiver.now();
+            receiver.drain_events(|e| log(now, e));
+        }
     }
     Ok(())
 }
@@ -1180,15 +1201,15 @@ mod tests {
             pad: PadKind::X360,
         });
         downlink.lock().seq = u32::MAX;
-        downlink.tick();
+        downlink.tick(clock.now());
         clock.advance(RESEND_AFTER);
-        downlink.tick();
+        downlink.tick(clock.now());
         clock.advance(10 * KEEPALIVE);
         downlink.offer(Feedback {
             large: 9,
             ..Feedback::default()
         });
-        downlink.tick();
+        downlink.tick(clock.now());
         let seqs: Vec<u32> = sent
             .0
             .lock()
