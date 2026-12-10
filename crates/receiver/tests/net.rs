@@ -290,6 +290,16 @@ fn handshake_acks_and_derives_session_key() {
 }
 
 #[test]
+fn held_time_ignores_the_clock_until_released() {
+    let mut r = rig(Config::default());
+    let held = r.rx.hold();
+    r.clock.advance(5 * MS);
+    assert_eq!(r.rx.now(), held);
+    r.rx.release();
+    assert_eq!(r.rx.now(), held + 5 * MS);
+}
+
+#[test]
 fn requested_pad_wins_over_default() {
     let mut s = Sender::new(1);
     s.requested = proto::pad::DS4;
