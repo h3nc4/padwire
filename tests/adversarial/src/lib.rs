@@ -301,7 +301,8 @@ fn socket_stats(port: u16) -> (u64, u64) {
         .fold((0, 0), |(q, d), (lq, ld)| (q + lq, d + ld))
 }
 
-/// A bare receive loop on loopback, whose CPU time per datagram is the yardstick for the receiver's on the same host.
+/// A bare receive loop on loopback that reads the clock once per datagram, as the receiver does. Its CPU time per
+/// datagram is the yardstick for the receiver's on the same host.
 pub struct Sink {
     addr: SocketAddr,
     stop: Arc<AtomicBool>,
@@ -323,6 +324,8 @@ impl Sink {
             let start = schedstat("/proc/thread-self/schedstat", 0);
             while !done.load(Ordering::Relaxed) {
                 if socket.recv_from(&mut buf).is_ok() {
+                    // The receiver reads the clock once per datagram, which costs a system call without a TSC.
+                    std::hint::black_box(Instant::now());
                     n += 1;
                 }
             }
