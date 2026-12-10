@@ -2,7 +2,7 @@
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 ARG QEMU=1:10.0.13+ds-0+deb13u1
-ARG KERNEL=6.12.118-1
+ARG KERNEL=6.12.121-1
 ARG BUSYBOX=1:1.37.0-6+b9
 
 RUN dpkg --add-architecture armhf \
